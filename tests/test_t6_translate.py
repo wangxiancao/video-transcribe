@@ -422,6 +422,24 @@ def test_single_segment_salvage_recovers_drifting_q4_envelopes():
         _parse_translation_strings('{"translations":[]}', 1)
 
 
+def test_example_echo_is_rejected_in_both_passes():
+    from pipeline.stages.translate import _parse_translation_strings, StageError
+    from pipeline.text_quality import has_example_leak
+
+    # Real leaked targets from the 83-min run: the faithful draft echoed
+    # its own example for numeric segments, and the refine echo survived
+    # as a translated variant the old regex missed.
+    assert has_example_leak("Hello world.")
+    assert has_example_leak("refined 第一句。")
+    assert not has_example_leak("水溶剂和DMSO。")
+    # Both passes now reject example echoes (promoted drafts reach the
+    # final subtitles whenever refinement is rejected).
+    with pytest.raises(StageError):
+        _parse_translation_strings('{"translations":["Hello world."]}', 1)
+    with pytest.raises(StageError):
+        _parse_translation_strings('{"translations":["refined 第一句。"]}', 1)
+
+
 def test_translate_collapses_stutter_amplification(tmp_path, monkeypatch, capsys):
     """Real 66-min run failure: the stutter "更更更加可靠" translated
     faithfully as "更加更加更加可靠。" trips the low-information gate;
