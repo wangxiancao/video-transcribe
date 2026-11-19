@@ -400,6 +400,28 @@ def test_parse_json_repairs_real_q4_envelope_degenerations():
         _parse_json('{"translations":["A" "B。]}')
 
 
+def test_single_segment_salvage_recovers_drifting_q4_envelopes():
+    from pipeline.stages.translate import (
+        _parse_translation_strings,
+        StageError,
+    )
+
+    # Real cached responses for the lone-char segment 怎 across reruns:
+    # the junk after the first complete string drifts between calls.
+    assert _parse_translation_strings('{"translations":["怎么"}]}', 1) == ["怎么"]
+    assert _parse_translation_strings('{"translations":["怎么"}]', 1) == ["怎么"]
+    assert _parse_translation_strings('{"translations":["怎么"]', 1) == ["怎么"]
+    # Escaped sequences survive the rebuild; multi-segment requests keep
+    # the strict contract (no salvage, order is the contract).
+    assert _parse_translation_strings('{"translations":["怎\\"么"}]', 1) == ['怎"么']
+    with pytest.raises(StageError):
+        _parse_translation_strings('{"translations":["怎么"}]', 2)
+    with pytest.raises(StageError):
+        _parse_translation_strings('{"translations":[怎么}', 1)
+    with pytest.raises(StageError):
+        _parse_translation_strings('{"translations":[]}', 1)
+
+
 def test_translate_collapses_stutter_amplification(tmp_path, monkeypatch, capsys):
     """Real 66-min run failure: the stutter "更更更加可靠" translated
     faithfully as "更加更加更加可靠。" trips the low-information gate;

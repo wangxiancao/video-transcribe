@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -95,9 +96,45 @@ def _parse_json(text):
         ) from exc
 
 
+# First complete JSON string literal anywhere in a payload slice. The
+# salvage path below needs only the first array member, escaped sequences
+# included; the reconstruction is re-validated by a full parse before use.
+_FIRST_STRING_RE = re.compile(r'"((?:\\.|[^"\\])*)"')
+
+
+def _salvage_first_string(text):
+    """Recover the first array string from a degenerated envelope.
+
+    On single-segment requests the Q4 runtime sometimes emits a complete
+    first string followed by envelope junk that drifts between calls
+    ('{"translations":["怎么"}]}', '{"translations":["怎么"}]'). The
+    contract for one segment only needs that first string, so rebuild a
+    minimal valid envelope around it; per-item gates still vet the text.
+    """
+    start = text.find("[")
+    if start < 0:
+        return None
+    match = _FIRST_STRING_RE.search(text, start + 1)
+    if match is None:
+        return None
+    try:
+        value = json.loads('"' + match.group(1) + '"')
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, str) else None
+
+
 def _parse_translation_strings(raw, expected_count, refine_pass=False):
     """Validate an ordered-array response: one non-empty string per input."""
-    data = _parse_json(raw)
+    try:
+        data = _parse_json(raw)
+    except StageError:
+        salvaged = (
+            _salvage_first_string(str(raw)) if expected_count == 1 else None
+        )
+        if salvaged is None:
+            raise
+        data = {"translations": [salvaged]}
     translations = data.get("translations") if isinstance(data, dict) else None
     if not isinstance(translations, list):
         raise StageError("translate: LLM response must contain a translations list")
