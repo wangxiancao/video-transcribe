@@ -124,14 +124,12 @@ def _salvage_first_string(text):
     return value if isinstance(value, str) else None
 
 
-def _parse_translation_strings(raw, expected_count, refine_pass=False):
+def _parse_translation_strings(raw, expected_count):
     """Validate an ordered-array response: one non-empty string per input."""
     try:
         data = _parse_json(raw)
     except StageError:
-        salvaged = (
-            _salvage_first_string(str(raw)) if expected_count == 1 else None
-        )
+        salvaged = _salvage_first_string(str(raw)) if expected_count == 1 else None
         if salvaged is None:
             raise
         data = {"translations": [salvaged]}
@@ -163,7 +161,7 @@ def _parse_translation_strings(raw, expected_count, refine_pass=False):
             raise StageError(
                 f"translate: translation {index + 1} contains translator commentary"
             )
-        if refine_pass and has_example_leak(value):
+        if has_example_leak(value):
             raise StageError(
                 f"translate: translation {index + 1} echoes the prompt example"
             )
@@ -192,7 +190,7 @@ def _complete(client, cache, system, user):
     return response
 
 
-def _call_and_parse(client, cache, system, user, expected_count, refine_pass=False):
+def _call_and_parse(client, cache, system, user, expected_count):
     """One LLM round with a single retry on contract failure.
 
     Small models miss the ordered-array contract on garbled batches; a
@@ -201,12 +199,12 @@ def _call_and_parse(client, cache, system, user, expected_count, refine_pass=Fal
     """
     raw = _complete(client, cache, system, user)
     try:
-        return _parse_translation_strings(raw, expected_count, refine_pass)
+        return _parse_translation_strings(raw, expected_count)
     except StageError:
         if cache is not None:
             cache.delete(cache_key(system, user))
         raw = _complete(client, cache, system, user)
-        return _parse_translation_strings(raw, expected_count, refine_pass)
+        return _parse_translation_strings(raw, expected_count)
 
 
 def _apply_term_map(text, term_map):
@@ -276,7 +274,6 @@ def _translate_batch_once(client, cache, segments, source_language,
         refined = _call_and_parse(
             client, cache, SYSTEM_REFINE,
             json.dumps(refine_request, ensure_ascii=False), len(texts),
-            refine_pass=True,
         )
         if any(len(target) > 88 for target in refined):
             raise StageError(

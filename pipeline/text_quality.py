@@ -65,24 +65,28 @@ def has_translation_meta(text):
 
 
 # The refine prompt's two-string example leaks back as translated variants
-# ("优化后的第一句翻译。", "Refined first sentence.", "refin 了 第一句 话。"),
-# as whole-prompt echoes ("refine the subtitle translation to sound natural
-# and fluent in the target language.") and as self-narration ("因此翻译为：").
-# Observed on the Q4 runtime.
+# ("优化后的第一句翻译。", "Refined first sentence.", "refin 了 第一句 话。",
+# "refined 第一句。"), the faithful prompt's example leaks back verbatim
+# ("Hello world."), as whole-prompt echoes ("refine the subtitle
+# translation to sound natural and fluent in the target language.") and as
+# self-narration ("因此翻译为："). Observed on the Q4 runtime.
 EXAMPLE_LEAK_RE = re.compile(
-    r"优化后|精炼|翻译为|因此翻译|refin(e|ed)?\s*[了后：:]"
+    r"优化后|精炼|翻译为|因此翻译|refin(e|ed)?\s*(?:[了后：:]|第[一二三]句)"
     r"|first sentence|first subtitle|second sentence|second subtitle"
     r"|second translation|natural and fluent|target language"
-    r"|subtitle translation|refine the",
+    r"|subtitle translation|refine the"
+    r"|hello[, ]?world",
     re.IGNORECASE,
 )
 
 
 def has_example_leak(text):
-    """Refine-pass variant of has_translation_meta for example echoes.
+    """Prompt-example echo check for translation outputs.
 
-    Rejected refine responses only fall back to the faithful draft, so the
-    broader substring set is safe here: a false positive costs polish, not
-    the run.
+    Both passes run it: a faithful draft echoing its own prompt example
+    verbatim ("Hello world." for a numeric segment) is garbage just like a
+    refined echo, and unchecked drafts reach the final subtitles whenever
+    refinement is rejected (real 83-min run, ids 2/163/232). A false
+    positive costs a retry or a bisected sub-batch, not a silent leak.
     """
     return bool(EXAMPLE_LEAK_RE.search(str(text)))
