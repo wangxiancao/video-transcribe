@@ -440,6 +440,53 @@ def test_example_echo_is_rejected_in_both_passes():
         _parse_translation_strings('{"translations":["refined 第一句。"]}', 1)
 
 
+def test_faithful_example_echo_falls_back_to_source_text(tmp_path, monkeypatch, capsys):
+    import pipeline.stages.translate as translate_stage
+
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    (workdir / "segments.json").write_text(json.dumps({
+        "schema_version": 1,
+        "segments": [
+            {"id": 1, "start": 0.5, "end": 2.0, "text": "S1S2", "words": [
+                {"start": 0.5, "end": 2.0, "text": "S1S2"},
+            ]},
+            {"id": 2, "start": 2.0, "end": 3.5, "text": "112", "words": [
+                {"start": 2.0, "end": 3.5, "text": "112"},
+            ]},
+        ],
+    }, ensure_ascii=False), encoding="utf-8")
+
+    class EchoClient:
+        """Real 83-min run: garble segments echo the faithful example on
+        every call, retry included."""
+
+        def __init__(self):
+            self.calls = 0
+            self.lock = threading.Lock()
+
+        def complete(self, system, user):
+            with self.lock:
+                self.calls += 1
+            return json.dumps({"translations": ["Hello world."]})
+
+    client = EchoClient()
+    monkeypatch.setattr(
+        translate_stage, "create_llm_client",
+        lambda _config, _fixture, _service=None: client,
+    )
+    config = _config(tmp_path, "translation:\n  cache: false\n")
+
+    # The run survives: both passes echo, so the compliant faithful
+    # rendering is the source text itself (never passes through the model).
+    assert run("translate", workdir, config) == 0
+    data = json.loads((workdir / "translation.json").read_text(encoding="utf-8"))
+    assert [(s["id"], s["target"]) for s in data["segments"]] == [
+        (1, "S1S2"), (2, "112"),
+    ]
+    assert "using the source text" in capsys.readouterr().err
+
+
 def test_translate_collapses_stutter_amplification(tmp_path, monkeypatch, capsys):
     """Real 66-min run failure: the stutter "更更更加可靠" translated
     faithfully as "更加更加更加可靠。" trips the low-information gate;

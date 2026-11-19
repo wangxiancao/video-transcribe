@@ -39,6 +39,10 @@ SYSTEM_REFINE = (
 )
 
 
+class ExampleEchoError(StageError):
+    """A translation echoes a prompt example instead of the content."""
+
+
 def _positive_int(value, name):
     if isinstance(value, bool):
         raise ConfigError(f"{name} must be positive")
@@ -162,7 +166,7 @@ def _parse_translation_strings(raw, expected_count):
                 f"translate: translation {index + 1} contains translator commentary"
             )
         if has_example_leak(value):
-            raise StageError(
+            raise ExampleEchoError(
                 f"translate: translation {index + 1} echoes the prompt example"
             )
         result.append(value)
@@ -261,6 +265,19 @@ def _translate_batch_once(client, cache, segments, source_language,
         )
     except LlmError as exc:
         raise StageError(f"translate: LLM call failed: {exc}") from exc
+    except ExampleEchoError as exc:
+        # Deterministic degeneration on garble input (real 83-min run:
+        # "112"/"S1S2" echoed the faithful example on every fresh call,
+        # retry included, and bisection cannot heal a singleton). The
+        # compliant faithful rendering is the source text itself: it
+        # never passes through the model, so it cannot leak, and it
+        # preserves names, numbers and meaning trivially. Refine still
+        # runs on it.
+        print(
+            f"translate: faithful rejected ({exc}); using the source text",
+            file=sys.stderr,
+        )
+        drafts = texts
     if any(len(draft) > 88 for draft in drafts):
         raise StageError("translate: faithful translation exceeds the 88-character limit")
 
