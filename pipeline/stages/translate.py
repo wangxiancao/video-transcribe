@@ -72,13 +72,16 @@ def _parse_json(text):
             pass
         # Envelope repairs observed on the Q4 runtime: the final string
         # loses its closing quote before "]" ('["A","B。]}'), terminates
-        # with a curly quote ('["A。”]}'), or two strings lose their
-        # separating comma ('["A" "B"]'). An unescaped quote-space-quote
+        # with a curly quote ('["A。”]}'), two strings lose their
+        # separating comma ('["A" "B"]'), or a stray "}" lands between the
+        # final string and "]" ('["A"}]}'). An unescaped quote-space-quote
         # only occurs at string boundaries, so the comma insert is safe.
         # Each candidate is validated by a full parse before use.
         candidates = []
         if text.endswith("”]}"):
             candidates.append(text[:-3] + '"]}')
+        if text.endswith('"}]}'):
+            candidates.append(text[:-3] + "]}")
         if text.endswith("]}"):
             candidates.append(text[:-2] + '"]}')
         candidates.append(text.replace('" "', '", "'))

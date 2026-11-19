@@ -390,6 +390,10 @@ def test_parse_json_repairs_real_q4_envelope_degenerations():
     assert _parse_json('{"translations":["全连接连接。" "全连接模式。"]}') == {
         "translations": ["全连接连接。", "全连接模式。"]
     }
+    # Stray "}" between the final string and "]" (real cached response).
+    assert _parse_json('{"translations":["怎么"}]}') == {
+        "translations": ["怎么"]
+    }
     # Valid JSON and irreparable junk keep their current behavior.
     assert _parse_json('{"translations":["A"]}') == {"translations": ["A"]}
     with pytest.raises(StageError):
