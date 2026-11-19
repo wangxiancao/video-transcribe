@@ -67,7 +67,8 @@ def has_translation_meta(text):
 # The refine prompt's two-string example leaks back as translated variants
 # ("优化后的第一句翻译。", "Refined first sentence.", "refin 了 第一句 话。",
 # "refined 第一句。"), the faithful prompt's example leaks back verbatim
-# ("Hello world."), as whole-prompt echoes ("refine the subtitle
+# ("Hello world.") or translated into the target language ("世界你好。",
+# real 83-min run, id 163), as whole-prompt echoes ("refine the subtitle
 # translation to sound natural and fluent in the target language.") and as
 # self-narration ("因此翻译为："). Observed on the Q4 runtime.
 EXAMPLE_LEAK_RE = re.compile(
@@ -75,7 +76,8 @@ EXAMPLE_LEAK_RE = re.compile(
     r"|first sentence|first subtitle|second sentence|second subtitle"
     r"|second translation|natural and fluent|target language"
     r"|subtitle translation|refine the"
-    r"|hello[, ]?world",
+    r"|hello[, ]?world"
+    r"|世界你好|你好[，,]?世界",
     re.IGNORECASE,
 )
 

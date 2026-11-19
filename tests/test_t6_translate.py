@@ -427,9 +427,12 @@ def test_example_echo_is_rejected_in_both_passes():
     from pipeline.text_quality import has_example_leak
 
     # Real leaked targets from the 83-min run: the faithful draft echoed
-    # its own example for numeric segments, and the refine echo survived
-    # as a translated variant the old regex missed.
+    # its own example for numeric segments (verbatim, then translated
+    # into the target language), and the refine echo survived as a
+    # translated variant the old regex missed.
     assert has_example_leak("Hello world.")
+    assert has_example_leak("世界你好。")
+    assert has_example_leak("你好，世界。")
     assert has_example_leak("refined 第一句。")
     assert not has_example_leak("水溶剂和DMSO。")
     # Both passes now reject example echoes (promoted drafts reach the
