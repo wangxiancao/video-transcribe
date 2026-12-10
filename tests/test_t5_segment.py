@@ -200,6 +200,10 @@ def test_segment_filters_fillers_and_pathological_repetition(tmp_path):
         {"start": 3.0, "end": 3.2, "text": "嗯嗯"},
         {"start": 4.0, "end": 4.5, "text": "我我我我我"},
         {"start": 5.0, "end": 5.2, "text": "没有"},
+        {"start": 6.0, "end": 6.2, "text": "嘛"},
+        {"start": 7.0, "end": 7.2, "text": "嗯嘛"},
+        {"start": 8.0, "end": 8.2, "text": "嘛嘛"},
+        {"start": 9.0, "end": 9.2, "text": "嘛嗯"},
     ]
     _write_transcript(workdir, _transcript_with_words(words, language="zh"))
 
